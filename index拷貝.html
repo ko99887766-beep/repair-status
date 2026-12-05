@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Show卡修卡｜修復進度查詢</title>
+<style>
+  :root { --bg:#0b0b0b; --card:#151515; --line:#262626; --gold:#d4af37; --gold2:#a8892a; --txt:#efefef; --mute:#8c8c8c; --green:#5fb04a; --amber:#f0b429; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:radial-gradient(ellipse at top,#1b1710 0%,var(--bg) 55%); color:var(--txt); font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif; }
+  .wrap { max-width:480px; margin:0 auto; padding:36px 18px 60px; }
+  .brand { text-align:center; margin-bottom:26px; }
+  .brand .logo { font-size:24px; letter-spacing:4px; color:var(--gold); font-weight:600; }
+  .brand .tag { font-size:12px; color:var(--mute); letter-spacing:2px; margin-top:4px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px; }
+  .search { display:flex; gap:8px; }
+  input { flex:1; min-width:0; background:#0e0e0e; border:1px solid var(--line); color:var(--txt); border-radius:12px; padding:13px 14px; font-size:16px; letter-spacing:1px; text-transform:uppercase; }
+  input::placeholder { text-transform:none; letter-spacing:0; color:#555; }
+  input:focus { outline:none; border-color:var(--gold2); }
+  button { background:var(--gold); color:#141414; border:0; border-radius:12px; padding:0 18px; font-size:15px; font-weight:600; cursor:pointer; font-family:inherit; }
+  button:disabled { opacity:.6; }
+  .msg { color:var(--mute); font-size:13px; margin-top:12px; text-align:center; }
+  .msg:empty { display:none; }
+  #result { margin-top:16px; display:none; }
+  .head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  .who { font-size:18px; font-weight:600; }
+  .code { font-family:ui-monospace,Menlo,monospace; color:var(--gold); font-size:13px; margin-top:2px; }
+  .now-badge { font-size:12px; color:#141414; background:var(--amber); border-radius:20px; padding:4px 10px; white-space:nowrap; font-weight:600; }
+  .now-badge.fin { background:var(--green); color:#0d1f09; }
+  .cards { margin-top:12px; color:#c9c9c9; font-size:14px; white-space:pre-wrap; line-height:1.6; border-top:1px solid var(--line); padding-top:12px; }
+  .timeline { list-style:none; margin:18px 0 0; padding:0; position:relative; }
+  .timeline li { position:relative; padding:0 0 22px 34px; }
+  .timeline li:last-child { padding-bottom:0; }
+  .timeline li::before { content:""; position:absolute; left:8px; top:20px; bottom:-2px; width:2px; background:var(--line); }
+  .timeline li:last-child::before { display:none; }
+  .timeline li.done::before { background:var(--green); }
+  .dot { position:absolute; left:0; top:1px; width:18px; height:18px; border-radius:50%; background:#2b2b2b; border:2px solid #3a3a3a; }
+  .done .dot { background:var(--green); border-color:#3f7a30; }
+  .now .dot { background:var(--amber); border-color:#8a6510; box-shadow:0 0 0 0 rgba(240,180,41,.6); animation:pulse 1.6s infinite; }
+  @keyframes pulse { 70% { box-shadow:0 0 0 10px rgba(240,180,41,0); } 100% { box-shadow:0 0 0 0 rgba(240,180,41,0); } }
+  .st { font-size:15px; color:#5c5c5c; }
+  .done .st { color:#bdbdbd; }
+  .now .st { color:#fff; font-weight:600; }
+  .amount { margin-top:18px; display:flex; justify-content:space-between; align-items:baseline; border-top:1px solid var(--line); padding-top:14px; }
+  .amount .k { color:var(--mute); font-size:13px; }
+  .amount .v { color:var(--gold); font-size:22px; font-weight:600; }
+  .note { margin-top:18px; background:#1b1912; border:1px solid #3a321a; border-radius:12px; padding:12px 14px; font-size:14px; line-height:1.6; color:#e8dfc2; white-space:pre-wrap; }
+  .updated { display:none; }
+  .photo { display:block; margin-top:16px; text-align:center; background:transparent; color:var(--gold); border:1px solid var(--gold2); text-decoration:none; padding:12px; border-radius:12px; font-weight:600; font-size:15px; }
+  .line { display:block; margin-top:16px; text-align:center; background:#06c755; color:#fff; text-decoration:none; padding:12px; border-radius:12px; font-weight:600; font-size:15px; }
+  .line-hint { font-size:12px; color:var(--mute); text-align:center; margin-top:6px; }
+  .foot { text-align:center; color:#555; font-size:11px; margin-top:28px; letter-spacing:1px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <div class="logo">SHOW卡修卡</div>
+    <div class="tag">卡牌修復進度查詢</div>
+  </div>
+
+  <div class="card">
+    <form class="search" id="form">
+      <input id="code" placeholder="輸入查詢碼，例如 SK-1204-K7Q2" autocomplete="off" aria-label="查詢碼">
+      <button id="btn" type="submit">查詢</button>
+    </form>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card" id="result">
+    <div class="head">
+      <div>
+        <div class="who" id="who"></div>
+        <div class="code" id="rcode"></div>
+      </div>
+      <span class="now-badge" id="badge"></span>
+    </div>
+    <div class="cards" id="cards"></div>
+    <ul class="timeline" id="timeline"></ul>
+    <div class="amount" id="amountBox"><span class="k">修復金額</span><span class="v" id="amount"></span></div>
+    <div class="note" id="note"></div>
+    <div class="updated" id="updated"></div>
+    <a class="photo" id="photoBtn" target="_blank" rel="noopener">📷 查看修復照片</a>
+    <a class="line" id="lineBtn" target="_blank" rel="noopener">加入 LINE 好友，進度更新自動通知</a>
+    <div class="line-hint" id="lineHint">加入後傳送你的查詢碼即可完成綁定</div>
+  </div>
+
+  <div class="foot">© Show卡修卡</div>
+</div>
+
+<script>
+  // ▼▼▼ 把這裡換成你的 Apps Script 網頁應用程式網址（結尾是 /exec）▼▼▼
+  var API_URL = 'https://script.google.com/macros/s/XXXXXXXXXXXX/exec';
+  // ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function lookup(code) {
+    code = (code || '').trim().toUpperCase().replace(/\s/g, '');
+    if (!code) { $('msg').textContent = '請輸入查詢碼'; return; }
+    $('code').value = code;
+    $('btn').disabled = true;
+    $('msg').textContent = '查詢中…';
+    $('result').style.display = 'none';
+    fetch(API_URL + '?action=lookup&code=' + encodeURIComponent(code))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        $('btn').disabled = false;
+        if (!d.ok) { $('msg').textContent = d.error || '查詢失敗'; return; }
+        $('msg').textContent = '';
+        show(d);
+        try { history.replaceState(null, '', '?code=' + encodeURIComponent(d.code)); } catch (e) {}
+      })
+      .catch(function () {
+        $('btn').disabled = false;
+        $('msg').textContent = '連線失敗，請稍後再試';
+      });
+  }
+
+  function show(d) {
+    var idx = d.stageIndex;
+    var last = d.stages.length - 1;
+    $('who').textContent = d.name + ' 的委託';
+    $('rcode').textContent = d.code;
+    $('badge').textContent = d.status || '—';
+    $('badge').className = 'now-badge' + (idx === last ? ' fin' : '');
+    $('cards').textContent = d.cards;
+    $('cards').style.display = d.cards ? 'block' : 'none';
+
+    var tl = $('timeline');
+    tl.innerHTML = '';
+    d.stages.forEach(function (s, i) {
+      var li = document.createElement('li');
+      li.className = i < idx ? 'done' : (i === idx ? (i === last ? 'done' : 'now') : '');
+      var dot = document.createElement('span'); dot.className = 'dot';
+      var st = document.createElement('span'); st.className = 'st'; st.textContent = s;
+      li.appendChild(dot); li.appendChild(st);
+      tl.appendChild(li);
+    });
+
+    var hasAmt = d.amount !== '' && d.amount != null;
+    $('amountBox').style.display = hasAmt ? 'flex' : 'none';
+    if (hasAmt) $('amount').textContent = 'NT$ ' + Number(d.amount).toLocaleString('en-US');
+    $('note').textContent = d.note;
+    $('note').style.display = d.note ? 'block' : 'none';
+    var hasPhoto = /^https:\/\//.test(d.photo || '');
+    $('photoBtn').style.display = hasPhoto ? 'block' : 'none';
+    if (hasPhoto) $('photoBtn').href = d.photo;
+    $('updated').textContent = '';
+
+    var showLine = !d.lineBound && d.lineAddUrl;
+    $('lineBtn').style.display = showLine ? 'block' : 'none';
+    $('lineHint').style.display = showLine ? 'block' : 'none';
+    if (showLine) $('lineBtn').href = d.lineAddUrl;
+
+    $('result').style.display = 'block';
+  }
+
+  $('form').addEventListener('submit', function (e) { e.preventDefault(); lookup($('code').value); });
+
+  var q = new URLSearchParams(location.search).get('code');
+  if (q) lookup(q);
+</script>
+</body>
+</html>
